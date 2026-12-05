@@ -1,0 +1,64 @@
+name: Build GDER-MOD Android Geode
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+
+jobs:
+  test-core-cpp:
+    name: C++23 Core Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Compile & Run GDER Core C++23 Tests
+        working-directory: GDER-MOD
+        run: |
+          g++ -std=c++23 -Wall -Wextra -Iinclude \
+            src/utils/*.cpp src/save/*.cpp src/platformer/*.cpp \
+            src/classic/*.cpp src/core/*.cpp src/profiles/*.cpp \
+            src/gameplay/GameplayTools.cpp src/better_info/InfoCollector.cpp \
+            src/better_edit/HistoryStack.cpp src/editor/EditorProjectManager.cpp \
+            src/network/*.cpp src/editor_collab/CollabSession.cpp \
+            src/multiplayer/MultiplayerSession.cpp tests/test_gder_core.cpp \
+            -lpthread -o gder_tests
+          ./gder_tests
+
+  build-android:
+    name: Build ${{ matrix.platform }} (.geode)
+    needs: [test-core-cpp]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Android64
+            target: android64
+          - platform: Android32
+            target: android32
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Geode CLI & Android NDK via official Geode action
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: ${{ matrix.platform }}
+          root: GDER-MOD
+
+      - name: Verify .geode output
+        working-directory: GDER-MOD
+        run: |
+          ls -lh build/*.geode
+          cp build/*.geode GDER-MOD-${{ matrix.target }}.geode || true
+
+      - name: Upload GDER-MOD .geode Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDER-MOD-${{ matrix.target }}
+          path: GDER-MOD/build/*.geode

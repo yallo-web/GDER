@@ -1,0 +1,6 @@
+{
+  "name": "GDER MOD ULTIMATE (Android Geode C++23)",
+  "description": "Complete C++23 Android Geode SDK v5.0 mod project for Geometry Dash 2.2081 with full Platformer Save, LAN Collab, LAN Multiplayer, BetterEdit, BetterInfo, and atomic local.save.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
