@@ -27,7 +27,7 @@ PlatformerSaveSlot captureCurrentPlayLayerSlot(PlayLayer* pl, uint32_t slotIndex
     if (auto* p1 = pl->m_player1) {
         slot.player1.posX = p1->getPositionX();
         slot.player1.posY = p1->getPositionY();
-        slot.player1.velX = p1->m_xVelocity;
+        slot.player1.velX = p1->m_xVelocityRelated;
         slot.player1.velY = p1->m_yVelocity;
         slot.player1.platformerXVelocity = p1->m_platformerXVelocity;
         slot.player1.rotation = p1->getRotation();
@@ -54,7 +54,7 @@ PlatformerSaveSlot captureCurrentPlayLayerSlot(PlayLayer* pl, uint32_t slotIndex
         slot.hasPlayer2 = true;
         slot.player2.posX = p2->getPositionX();
         slot.player2.posY = p2->getPositionY();
-        slot.player2.velX = p2->m_xVelocity;
+        slot.player2.velX = p2->m_xVelocityRelated;
         slot.player2.velY = p2->m_yVelocity;
         slot.player2.platformerXVelocity = p2->m_platformerXVelocity;
         slot.player2.rotation = p2->getRotation();
@@ -163,17 +163,19 @@ bool ContinuePlatformerPopup::init() {
     menu->setPosition({0.f, 0.f});
     m_mainLayer->addChild(menu, 4);
 
+    m_slotRefs.clear();
     float y = 200.f;
     core::GderEngine::instance().withActiveProfile([&](const GderProfile& p) {
         for (const auto& lvl : p.platformerLevels) {
             for (const auto& slot : lvl.slots) {
                 if (y < 70.f) break;
+                const int idx = static_cast<int>(m_slotRefs.size());
+                m_slotRefs.emplace_back(lvl.levelId, slot.slotId);
                 std::string label = lvl.levelName + " - " + slot.slotName + " (" +
                     std::to_string(static_cast<int>(slot.progressPercent)) + "%)";
                 auto spr = ButtonSprite::create(label.c_str(), 330, true, "bigFont.fnt", "GJ_button_04.png", 26.f, 0.45f);
                 auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(ContinuePlatformerPopup::onSelectLevelSlot));
-                btn->setTag(static_cast<int>(lvl.levelId));
-                btn->setUserObject("slotId"_spr, CCString::create(std::to_string(slot.slotId)));
+                btn->setTag(idx);
                 btn->setPosition({210.f, y});
                 menu->addChild(btn);
                 y -= 30.f;
@@ -199,10 +201,10 @@ void ContinuePlatformerPopup::keyBackClicked() {
 }
 
 void ContinuePlatformerPopup::onSelectLevelSlot(CCObject* sender) {
-    auto* node = static_cast<CCNode*>(sender);
-    m_selectedLevelId = node->getTag();
-    auto* sid = static_cast<CCString*>(node->getUserObject("slotId"_spr));
-    m_selectedSlotId = sid ? std::stoull(sid->getCString()) : 0;
+    const int idx = static_cast<CCNode*>(sender)->getTag();
+    if (idx < 0 || static_cast<size_t>(idx) >= m_slotRefs.size()) return;
+    m_selectedLevelId = m_slotRefs[static_cast<size_t>(idx)].first;
+    m_selectedSlotId = m_slotRefs[static_cast<size_t>(idx)].second;
 
     core::GderEngine::instance().withActiveProfile([&](const GderProfile& p) {
         auto slotOpt = platformer::PlatformerSaveService::getSlot(p, m_selectedLevelId, m_selectedSlotId);

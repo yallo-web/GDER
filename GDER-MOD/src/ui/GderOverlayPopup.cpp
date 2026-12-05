@@ -3,6 +3,7 @@
 #include "gder/Gameplay.hpp"
 #include "gder/Profiles.hpp"
 #include "gder/Utils.hpp"
+#include <algorithm>
 
 using namespace geode::prelude;
 
@@ -106,6 +107,7 @@ void GderMainPopup::rebuildCategoryList() {
 void GderMainPopup::rebuildContentArea() {
     if (!m_contentContainer) return;
     m_contentContainer->removeAllChildren();
+    m_featureIds.clear();
 
     auto card = CCLayerColor::create(theme::kCardBg,
         m_contentContainer->getContentSize().width,
@@ -133,6 +135,9 @@ void GderMainPopup::rebuildContentArea() {
                 isFav = profiles::ProfileManager::isFavoriteFeature(p, feat.id);
             });
 
+            const int tagIdx = static_cast<int>(m_featureIds.size());
+            m_featureIds.push_back(feat.id);
+
             auto lbl = CCLabelBMFont::create(feat.name.c_str(), "bigFont.fnt");
             lbl->setScale(0.38f);
             lbl->setAnchorPoint({0.f, 0.5f});
@@ -144,7 +149,7 @@ void GderMainPopup::rebuildContentArea() {
                 auto tog = CCMenuItemToggler::createWithStandardSprites(
                     this, menu_selector(GderMainPopup::onToggleFeature), 0.65f);
                 tog->toggle(enabled);
-                tog->setUserObject("fid"_spr, CCString::create(feat.id));
+                tog->setTag(tagIdx);
                 tog->setPosition({275.f, y});
                 menu->addChild(tog);
             }
@@ -154,14 +159,13 @@ void GderMainPopup::rebuildContentArea() {
             if (favSpr) {
                 favSpr->setScale(0.65f);
                 auto favBtn = CCMenuItemSpriteExtra::create(favSpr, this, menu_selector(GderMainPopup::onToggleFavorite));
-                favBtn->setUserObject("fid"_spr, CCString::create(feat.id));
+                favBtn->setTag(tagIdx);
                 favBtn->setPosition({302.f, y});
                 menu->addChild(favBtn);
             }
             y -= 24.f;
         }
     } else if (m_selectedCategory == 1) {
-        // Platformer Tools quick launch
         auto btn1 = CCMenuItemSpriteExtra::create(
             ButtonSprite::create("Continue Platformer", "goldFont.fnt", "GJ_button_01.png", 0.7f),
             this, menu_selector(GderMainPopup::onOpenContinuePlatformer));
@@ -204,7 +208,6 @@ void GderMainPopup::rebuildContentArea() {
         m_contentContainer->addChild(title);
     }
 
-    // Bottom reset defaults button
     auto resetBtn = CCMenuItemSpriteExtra::create(
         ButtonSprite::create("Reset Defaults", "goldFont.fnt", "GJ_button_06.png", 0.5f),
         this, menu_selector(GderMainPopup::onResetDefaults));
@@ -220,12 +223,13 @@ void GderMainPopup::onCategorySelect(CCObject* sender) {
 
 void GderMainPopup::onToggleFeature(CCObject* sender) {
     auto* tog = static_cast<CCMenuItemToggler*>(sender);
-    auto* str = static_cast<CCString*>(tog->getUserObject("fid"_spr));
-    if (!str) return;
+    const int idx = tog->getTag();
+    if (idx < 0 || static_cast<size_t>(idx) >= m_featureIds.size()) return;
+    const std::string& fid = m_featureIds[static_cast<size_t>(idx)];
     bool nextState = !tog->isToggled();
     core::GderEngine::instance().withActiveProfile([&](GderProfile& p) {
-        gameplay::GameplayToolsRegistry::setToggleValue(p.gameplay, str->getCString(), nextState);
-        if (str->m_sString == "platformer.verify_hash") {
+        gameplay::GameplayToolsRegistry::setToggleValue(p.gameplay, fid, nextState);
+        if (fid == "platformer.verify_hash") {
             core::GderEngine::instance().autosaveWorker().setInterval(p.gameplay.platformerAutosave);
         }
     });
@@ -234,11 +238,11 @@ void GderMainPopup::onToggleFeature(CCObject* sender) {
 }
 
 void GderMainPopup::onToggleFavorite(CCObject* sender) {
-    auto* btn = static_cast<CCNode*>(sender);
-    auto* str = static_cast<CCString*>(btn->getUserObject("fid"_spr));
-    if (!str) return;
+    const int idx = static_cast<CCNode*>(sender)->getTag();
+    if (idx < 0 || static_cast<size_t>(idx) >= m_featureIds.size()) return;
+    const std::string& fid = m_featureIds[static_cast<size_t>(idx)];
     core::GderEngine::instance().withActiveProfile([&](GderProfile& p) {
-        profiles::ProfileManager::toggleFavoriteFeature(p, str->getCString());
+        profiles::ProfileManager::toggleFavoriteFeature(p, fid);
     });
     std::string err;
     core::GderEngine::instance().flushSave(err);

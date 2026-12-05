@@ -1,6 +1,7 @@
 #include "gder/EditorCollab.hpp"
 #include "gder/Utils.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace gder::editor_collab {

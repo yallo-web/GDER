@@ -45,6 +45,7 @@ protected:
 
     int m_selectedCategory = 0; // 0..10 matching the 11 main categories
     std::string m_searchQuery;
+    std::vector<std::string> m_featureIds;
     cocos2d::CCNode* m_contentContainer = nullptr;
     cocos2d::CCMenu* m_sidebarMenu = nullptr;
 
@@ -61,6 +62,7 @@ protected:
 
     int64_t m_selectedLevelId = 0;
     uint64_t m_selectedSlotId = 0;
+    std::vector<std::pair<int64_t, uint64_t>> m_slotRefs;
     cocos2d::CCLabelBMFont* m_compatLabel = nullptr;
 
 public:
@@ -118,6 +120,8 @@ protected:
     void keyBackClicked() override;
     void onSwitchProfile(cocos2d::CCObject* sender);
     void onCreateProfile(cocos2d::CCObject* sender);
+
+    std::vector<std::string> m_profileIds;
 
 public:
     static ProfilesPopup* create();

@@ -1,5 +1,6 @@
 #include "gder/Multiplayer.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace gder::multiplayer {

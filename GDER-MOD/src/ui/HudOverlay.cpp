@@ -18,7 +18,7 @@ HudOverlayNode* HudOverlayNode::create() {
 bool HudOverlayNode::init() {
     if (!CCNode::init()) return false;
 
-    const auto winSize = CCDirector::sharedDirector()->getWinSize();
+    const auto winSize = CCDirector::get()->getWinSize();
 
     m_fpsLabel = CCLabelBMFont::create("FPS: --", "chatFont.fnt");
     m_fpsLabel->setScale(0.55f);

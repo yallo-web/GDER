@@ -1,5 +1,6 @@
 #ifdef GDER_GEODE_BUILD
 #include <Geode/Geode.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include "gder/Core.hpp"
@@ -7,12 +8,27 @@
 #include "gder/Platformer.hpp"
 #include "gder/UI.hpp"
 #include "gder/Utils.hpp"
+#include <algorithm>
 
 using namespace geode::prelude;
 
 namespace {
 gder::ui::HudOverlayNode* g_activeHud = nullptr;
 } // namespace
+
+class $modify(GderBaseGameLayer, GJBaseGameLayer) {
+    void update(float dt) {
+        float effectiveDt = dt;
+        if (typeinfo_cast<PlayLayer*>(this) != nullptr) {
+            gder::core::GderEngine::instance().withActiveProfile([&](const gder::GderProfile& prof) {
+                if (prof.gameplay.speedhackEnabled && prof.gameplay.gameSpeed > 0.05f) {
+                    effectiveDt = dt * std::clamp(prof.gameplay.gameSpeed, 0.1f, 5.0f);
+                }
+            });
+        }
+        GJBaseGameLayer::update(effectiveDt);
+    }
+};
 
 class $modify(GderPlayLayer, PlayLayer) {
     struct Fields {
@@ -37,7 +53,6 @@ class $modify(GderPlayLayer, PlayLayer) {
                 gder::core::GderEngine::instance().autosaveWorker().resetTimer();
             }
 
-            // Apply visual tools
             if (prof.gameplay.hideBackground && m_background) m_background->setVisible(false);
             if (prof.gameplay.hideGround && m_groundLayer) m_groundLayer->setVisible(false);
             if (prof.gameplay.hideAttemptText && m_attemptLabel) m_attemptLabel->setVisible(false);
@@ -46,22 +61,15 @@ class $modify(GderPlayLayer, PlayLayer) {
         return true;
     }
 
-    void update(float dt) {
-        float effectiveDt = dt;
-        gder::AutosaveInterval interval = gder::AutosaveInterval::Sec30;
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+        m_fields->runTimeAccum += dt;
 
-        gder::core::GderEngine::instance().withActiveProfile([&](const gder::GderProfile& prof) {
-            if (prof.gameplay.speedhackEnabled && prof.gameplay.gameSpeed > 0.05f) {
-                effectiveDt = dt * std::clamp(prof.gameplay.gameSpeed, 0.1f, 5.0f);
-            }
-            interval = prof.gameplay.platformerAutosave;
-        });
-
-        PlayLayer::update(effectiveDt);
-        m_fields->runTimeAccum += effectiveDt;
-
-        // Non-blocking periodic Platformer autosave trigger
         if (m_fields->isPlatformer && !m_isPaused) {
+            gder::AutosaveInterval interval = gder::AutosaveInterval::Sec30;
+            gder::core::GderEngine::instance().withActiveProfile([&](const gder::GderProfile& prof) {
+                interval = prof.gameplay.platformerAutosave;
+            });
             auto& worker = gder::core::GderEngine::instance().autosaveWorker();
             worker.setInterval(interval);
             if (worker.shouldTriggerPeriodic(dt)) {

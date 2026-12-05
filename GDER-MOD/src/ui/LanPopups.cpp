@@ -213,16 +213,19 @@ bool ProfilesPopup::init() {
     menu->setPosition({0.f, 0.f});
     m_mainLayer->addChild(menu, 4);
 
+    m_profileIds.clear();
     float y = 180.f;
     core::GderEngine::instance().withState([&](const LocalSaveFile& data) {
         for (const auto& prof : data.profiles) {
             bool active = (prof.profileId == data.activeProfileId);
             std::string label = prof.displayName + (active ? " [ACTIVE]" : "");
+            const int idx = static_cast<int>(m_profileIds.size());
+            m_profileIds.push_back(prof.profileId);
             auto btn = CCMenuItemSpriteExtra::create(
                 ButtonSprite::create(label.c_str(), 260, true, "bigFont.fnt",
                     active ? "GJ_button_02.png" : "GJ_button_04.png", 26.f, 0.5f),
                 this, menu_selector(ProfilesPopup::onSwitchProfile));
-            btn->setUserObject("pid"_spr, CCString::create(prof.profileId));
+            btn->setTag(idx);
             btn->setPosition({190.f, y});
             menu->addChild(btn);
             y -= 32.f;
@@ -242,11 +245,12 @@ void ProfilesPopup::keyBackClicked() {
 }
 
 void ProfilesPopup::onSwitchProfile(CCObject* sender) {
-    auto* str = static_cast<CCString*>(static_cast<CCNode*>(sender)->getUserObject("pid"_spr));
-    if (!str) return;
+    const int idx = static_cast<CCNode*>(sender)->getTag();
+    if (idx < 0 || static_cast<size_t>(idx) >= m_profileIds.size()) return;
+    const std::string& pid = m_profileIds[static_cast<size_t>(idx)];
     std::string err;
     core::GderEngine::instance().withState([&](LocalSaveFile& data) {
-        profiles::ProfileManager::switchProfile(data, str->getCString(), err);
+        profiles::ProfileManager::switchProfile(data, pid, err);
     });
     core::GderEngine::instance().flushSave(err);
     this->onClose(nullptr);
